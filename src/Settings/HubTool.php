@@ -35,26 +35,26 @@ final class HubTool implements SettingsTool
         $ready = ($relay['api'] ?? '') !== '' && ($relay['apiKey'] ?? '') !== '' && strlen((string) ($relay['secret'] ?? '')) >= 16;
         $status = CentrifugoHub::status();
         $enabled = $ready && ($relay['enabled'] ?? true) !== false;
-        echo '<section class="cmsBox envHub"><header><div class="cmsBoxTitles"><h2>Centrifugo</h2><p class="cmsBoxLead">Live updates and online status for this project.</p></div></header><div class="cmsBoxBody">';
+        echo '<div class="envHub"><p class="cmsBoxLead">Live updates and online status for this project.</p><div class="cmsBoxBody">';
         echo '<div class="envHubStatus"><div><strong>Project connection</strong><span>' . (!$ready ? 'Not configured' : ($enabled ? 'Enabled' : 'Stopped')) . '</span></div>';
         if ($view->here) {
             echo '<div><strong>Shared hub</strong><span>' . ($status['running'] ? 'Running' : 'Not reachable') . '</span></div>';
         }
         echo '</div>';
         if ($view->here && Session::isSuperuser()) {
-            echo '<div class="cmsBoxActions is-start">';
+            echo '<footer class="cmsBoxActions is-start">';
             if ($ready) {
                 echo '<button type="button" class="button" data-on_click="' . ($enabled ? 'stopRelay' : 'startRelay') . '" data-file="' . $e($file) . '"><i class="cmsIcon ' . ($enabled ? 'cmsIcon-stop' : 'cmsIcon-play') . '"></i>' . ($enabled ? 'Stop live updates' : 'Start live updates') . '</button>';
             } elseif ($status['configured']) {
                 echo '<button type="button" class="button" data-on_click="userConfirm" data-action="connectHub" data-confirm="Copy the local hub key into this environment?" data-file="' . $e($file) . '"><i class="cmsIcon cmsIcon-key-skeleton"></i>Connect project</button>';
             }
-            echo '</div>';
+            echo '</footer>';
         }
         echo '<p class="cmsBoxLead">Start/Stop affects this project and environment from the next request. The shared server and other projects keep running. Keys stay hidden.</p>';
         if ($view->here) {
             self::origins();
         }
-        echo '</div></section>';
+        echo '</div></div>';
     }
 
     public static function handle(PanelNode $panel, string $action, string $file): void
@@ -158,6 +158,6 @@ final class HubTool implements SettingsTool
         if ($origins === []) {
             echo '<tr><td colspan="3">No browser addresses configured yet.</td></tr>';
         }
-        echo '</tbody></table></div></section><p class="cmsBoxLead envHubRestart"><i class="cmsIcon cmsIcon-circle-info"></i>Permissions shown are the saved configuration. Origin changes need an administrator to restart the shared hub; these controls never restart it.</p></div>';
+        echo '</tbody></table></div></section>' . ToolView::hint('Permissions shown are the saved configuration. Origin changes need an administrator to restart the shared hub; these controls never restart it.', 'envHubRestart') . '</div>';
     }
 }

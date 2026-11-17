@@ -6,6 +6,7 @@
 	"x-icon": "bolt",
 	"x-optional": true,
 	"x-tool": "Systopic\\Relay\\Settings\\HubTool",
+	"x-tool-title": "Centrifugo",
 	"properties": {
 		"api": { "title": "Hub API", "description": "Where the server reaches the hub's API, the internal port: http://127.0.0.1:8001.", "type": "string" },
 		"client": { "title": "Client path", "description": "Where the browser reaches the hub, on the same host as the page.", "type": "string", "default": "/connection/" },

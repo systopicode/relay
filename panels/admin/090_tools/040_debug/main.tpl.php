@@ -36,7 +36,7 @@ if ($env !== null) {
 ?>
 <h1>Remote debug</h1>
 <?php if (!RemoteDebug::available()) { ?>
-<div class="cms message is-stay"><div class="warning"><p>Remote debugging is currently unavailable. Enable project live updates and PHP debugging in <a href="<?= $e($envHref) ?>">Relay configuration</a> to use it.</p></div></div>
+<div class="cms message is-stay"><div class="warning"><p>Remote debugging is currently unavailable. Enable project live updates and PHP debugging in Relay configuration to use it.</p><p><a class="ajax button" data-cms-open-sheet href="<?= $e($envHref) ?>">Open Relay configuration</a></p></div></div>
 <?php return; } ?>
 <p class="tagsHint">
 	Browsers seen in the last <?= intdiv(RemoteDebug::LIST_SECONDS, 60) ?> minutes. The debug window shows the debug output of one of them
