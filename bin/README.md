@@ -205,3 +205,41 @@ Neues `hmac_secret_key` eintragen, das alte als `hmac_previous_secret_key` mit
 `hmac_previous_secret_key_valid_until` daneben, den Hub neu starten und danach die
 `relay`-Blöcke der Projekte anpassen. Offene Seiten bleiben verbunden, bis das alte
 Geheimnis abläuft.
+
+
+### Linux: gemeinsame Hub-Verwaltung im CMS
+
+Die Relay-Einstellungen zeigen Projektverbindung, gemeinsamen Dienst und die
+benötigten Kanaltypen getrennt an. „Ready“ erfordert zusätzlich eine erfolgreiche
+API-Anfrage mit den Zugangsdaten dieses Projekts. Ohne lesbare Konfiguration oder
+Verwaltungshelfer bleibt die Prüfung ausdrücklich unbestätigt.
+
+Ein Serveradministrator kann die eng begrenzte GUI-Verwaltung einmalig für den
+PHP-Pool-Benutzer der gewünschten Installation freigeben:
+
+```sh
+bash packages/relay/bin/ubuntu/install-gui.sh PHP_POOL_USER
+```
+
+Das Skript kopiert `hub-admin.py` root-eigen nach
+`/usr/local/libexec/fluxo-relay-hub` und erlaubt dem ausgewählten Benutzer per
+sudo ausschließlich die festen Aktionen `status` und `repair`. Die Installation
+startet keinen Dienst neu und ändert weder Hub-Schlüssel noch Projektkonfiguration.
+Das CMS erhält keinen Schreibzugriff auf `/etc/centrifugo/config.json`.
+
+Superuser können anschließend fehlende Standard-Kanaltypen über „Complete Relay
+channel types“ ergänzen. Die GUI weist auf die kurze Wiederverbindung aller
+Projekte hin. Vor Änderungen wird gesichert; `checkconfig` muss erfolgreich sein.
+Bei einem fehlgeschlagenen Neustart wird die ursprüngliche Konfiguration
+wiederhergestellt. Vorhandene restriktive Kanaldefinitionen werden nicht gelockert:
+Hier muss der Serveradministrator die Absicht prüfen. Ein erneuter Aufruf bei
+vollständiger Konfiguration löst keinen Neustart aus. Statusantworten enthalten
+keine Schlüssel oder Konfigurationsinhalte.
+
+Der Helfer ändert keine Origins, Präfixe, Ports oder Projektverbindungen. Entfernen
+der Freigabe: die zugehörige Datei `/etc/sudoers.d/fluxo-relay-hub-POOL_UID`
+entfernen. Andere Pools behalten ihre getrennte Freigabe.
+
+Prüfung: `python3 packages/relay/tests/hub-admin.py`.
+
+Die Freigabedatei verwendet die numerische Pool-UID: sudo ignoriert Dateinamen mit Punkten, die bei Plesk-Benutzern häufig vorkommen.

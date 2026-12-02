@@ -21,7 +21,7 @@ final class HubTool implements SettingsTool
 {
     public static function actions(): array
     {
-        return ['connectHub', 'startRelay', 'stopRelay', 'addHubOrigin', 'removeHubOrigin'];
+        return ['connectHub', 'startRelay', 'stopRelay', 'addHubOrigin', 'removeHubOrigin', 'repairHubNamespaces'];
     }
 
     public static function render(ToolView $view): void
@@ -35,12 +35,26 @@ final class HubTool implements SettingsTool
         $ready = ($relay['api'] ?? '') !== '' && ($relay['apiKey'] ?? '') !== '' && strlen((string) ($relay['secret'] ?? '')) >= 16;
         $status = CentrifugoHub::status();
         $enabled = $ready && ($relay['enabled'] ?? true) !== false;
+        $apiAvailable = $enabled && (new \Systopic\Relay\Publisher\Centrifugo((string) $relay['api'], (string) $relay['apiKey'], 600))->available();
         echo '<div class="envHub"><p class="cmsBoxLead">Live updates and online status for this project.</p><div class="cmsBoxBody">';
         echo '<div class="envHubStatus"><div><strong>Project connection</strong><span>' . (!$ready ? 'Not configured' : ($enabled ? 'Enabled' : 'Stopped')) . '</span></div>';
         if ($view->here) {
             echo '<div><strong>Shared hub</strong><span>' . ($status['running'] ? 'Running' : 'Not reachable') . '</span></div>';
         }
         echo '</div>';
+        if ($view->here) {
+            $missing = $status['missing'];
+            $complete = $apiAvailable && $status['running'] && $missing === [];
+            echo '<p class="cmsBoxLead"><strong>Relay readiness: </strong>' . ($complete ? 'Ready — content updates and online status.' : (!$enabled ? 'Project connection is stopped or not configured.' : (!$apiAvailable ? 'Project hub API connection failed.' : ($missing === null ? 'Not verified — shared hub management is unavailable.' : (!$status['running'] ? 'Shared hub is not reachable.' : 'Required channel types are incomplete: ' . $e(implode(', ', $missing)) . '.'))))) . '</p>';
+            if ($missing !== null) {
+                echo '<p class="cmsBoxLead">Content channel: ' . (in_array('data', $missing, true) ? 'Incomplete' : 'Configured') . ' · Online-status channel: ' . (in_array('device', $missing, true) ? 'Incomplete' : 'Configured') . '</p>';
+            }
+            if (Session::isSuperuser() && $status['managed'] && $missing !== []) {
+                echo '<button type="button" class="button" data-on_click="userConfirm" data-action="repairHubNamespaces" data-file="' . $e($file) . '" data-confirm="Add missing standard Relay channel types and restart the shared hub? All projects reconnect briefly. Existing permissions and project channels are preserved.">Complete Relay channel types</button>';
+            } elseif (Session::isSuperuser() && PHP_OS_FAMILY === 'Linux' && !$status['managed']) {
+                echo '<p class="cmsBoxLead">A server administrator must enable the fixed-purpose Relay GUI helper for this PHP pool user once (relay/bin/ubuntu/install-gui.sh). The CMS cannot write the root-owned hub configuration directly.</p>';
+            }
+        }
         if ($view->here && Session::isSuperuser()) {
             echo '<footer class="cmsBoxActions is-start">';
             if ($ready) {
@@ -65,6 +79,13 @@ final class HubTool implements SettingsTool
         }
         if (!ToolView::running($file)) {
             \message::error('That file is not the one this server is using.');
+            return;
+        }
+        if ($action === 'repairHubNamespaces') {
+            CentrifugoHub::repairNamespaces()
+                ? \message::confirm('Relay channel types are ready. The shared hub was restarted only if missing channel types were added.')
+                : \message::error('Hub maintenance failed. The administrator must check the helper, existing namespace permissions and service logs.');
+            $panel->updateView();
             return;
         }
         if (in_array($action, ['addHubOrigin', 'removeHubOrigin'], true)) {

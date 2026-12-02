@@ -20,6 +20,17 @@ final class Centrifugo implements Publisher
         private readonly int $timeoutMs = 1000,
     ) {}
 
+    /** Verify the configured project API credentials without publishing anything. */
+    public function available(): bool
+    {
+        try {
+            $this->call('info', []);
+            return true;
+        } catch (RuntimeException) {
+            return false;
+        }
+    }
+
     public function broadcast(array $channels, array $data): void
     {
         if ($channels === []) {
