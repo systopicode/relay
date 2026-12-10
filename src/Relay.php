@@ -139,6 +139,21 @@ final class Relay
     }
 
     /**
+     * Whether a channel has a subscriber now - also a server-side one (a
+     * process on uni_sse with a token naming the channel, e.g. the agent of
+     * a signage DEV server). Null when the hub is off or did not answer.
+     * $fresh asks the hub again instead of the answer of this request.
+     */
+    public static function channelOpen(string $channel, bool $fresh = false): ?bool
+    {
+        if ($fresh) {
+            self::$openChannelsAsked = false;
+        }
+        $open = self::openChannels();
+        return $open === null ? null : isset($open[$channel]);
+    }
+
+    /**
      * @param list<int> $ids
      * @param callable(int): string $topic
      * @return list<int>|null
