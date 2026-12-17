@@ -9,7 +9,7 @@ const context={sys:{singletons:{relay:{__data:data}},lib:{add:(s,c)=>ctor=c},cor
 vm.runInNewContext(await readFile(new URL('../src/relay.js',import.meta.url),'utf8'),context);const relay={};ctor.call(relay);
 relay.heard('data:pages');assert.equal(header('put')['X-Changed'],undefined,'action-only request cannot consume pending updates');relay.refresh(true);assert.equal(sent.length,1);assert.equal(sent[0].payload.changed[0],'data:pages');
 relay.heard('data:pages');sent[0].success();relay.refresh(true);assert.equal(sent.length,2,'same-channel update during a request survives its response');
-sent[1].failure();relay.refresh(true);assert.equal(sent.length,3,'failed batch retries');assert.equal(sent[2].payload.changed[0],'data:pages');sent[2].success();relay.refresh(true);assert.equal(sent.length,3,'successful batch is not repeated');
+sent[1].failure();relay.refresh(true);assert.equal(sent.length,2,'no automatic retry');relay.heard('data:settings');relay.refresh(true);assert.equal(sent.length,3,'failed batch retries');assert.equal(sent[2].payload.changed[0],'data:pages');sent[2].success();relay.refresh(true);assert.equal(sent.length,3,'successful batch is not repeated');
 relay.heard('data:settings');server.inFlight=1;server.onIdle=fn=>server.idle=fn;relay.refresh(true);assert.equal(sent.length,3,'save in flight is allowed to finish');server.inFlight=0;server.idle();relay.refresh(true);assert.equal(sent.length,4);assert.equal(sent[3].payload.changed[0],'data:settings');
 console.log('ok: action-only requests, concurrent signals, failure retry and in-flight save preserve updates');
 
@@ -20,7 +20,7 @@ relay.heard('data:legacy');relay.refresh(true);const beforeLegacy=sent.length;
 // Earlier successful/idle gather timers are allowed to be superseded; run pending callbacks.
 for(const [timerId,fn] of [...timers]){timers.delete(timerId);fn();}
 relay.refresh(true);
-assert.ok(sent.length>beforeLegacy,'watchdog retries without a fail hook');
+assert.equal(sent.length,beforeLegacy,'watchdog does not poll');relay.heard('data:new');relay.refresh(true);
 assert.ok(sent.at(-1).payload.changed.includes('data:legacy'));
 console.log('ok: non-chainable callbacks and missing legacy fail hook retain delivery/retry');
 

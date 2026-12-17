@@ -34,6 +34,7 @@
 		var relay = this;
 		var client = null;
 		var subs = new Map();      // channel => subscription
+		var deferred = new Set();  // failed batches wait for a fresh signal or reconnect
 		var pending = new Set();   // channels heard of, not yet asked for
 		var timer = null;
 		var waitingVisible = false;
@@ -65,6 +66,7 @@
                 clearTimeout(idleTimer);
                 timer = null;
                 pending.clear();
+                deferred.clear();
                 waitingVisible = false;
                 if (client) client.disconnect();
                 client = null;
@@ -86,7 +88,10 @@
 					getToken: () => Promise.resolve(data().token)
 				});
 				// client.on('connecting', ctx => p('relay: connecting', [url, ctx.code, ctx.reason]));
-				client.on('connected', ctx => p('relay: connected', {client: ctx.client, transport: ctx.transport, url: url}));
+				client.on('connected', ctx => {
+                    p('relay: connected', {client: ctx.client, transport: ctx.transport, url: url});
+                    if (deferred.size) relay.heard(deferred.values().next().value);
+                });
 				client.on('disconnected', ctx => p('relay: disconnected', ctx.code, ctx.reason));
 				client.on('error', ctx => p('relay: hub error', ctx.type, ctx.error));
 				client.connect();
@@ -342,31 +347,31 @@
 				});
 				return;
 			}
-			var channels = Array.from(pending);
+			var channels = Array.from(new Set([...deferred, ...pending]));
+            deferred.clear();
             pending.clear();
 			p('relay: refresh', sys.http.renderedUrl(), channels);
 			var answered = false;
-            var retry = () => {
+            var deferBatch = () => {
                 if (answered) return;
                 answered = true;
                 clearTimeout(watchdog);
                 if (data().enabled === false) return;
-                channels.forEach(channel => pending.add(channel));
-                if (!timer) timer = setTimeout(() => relay.refresh(true), GATHER_MS);
+                channels.forEach(channel => deferred.add(channel));
             };
-            var watchdog = setTimeout(retry, 10000);
+            var watchdog = setTimeout(deferBatch, 10000);
             var refreshCall = new sys.core.server.call({method: 'put', changed: channels});
             refreshCall.background = true;
             var request = refreshCall.send(sys.http.renderedUrl());
             // Older open clients may register done() without returning the hooks.
-            // Register separately; clients without fail() retain the watchdog retry.
+            // Register separately; clients without fail() use the watchdog to retain the batch.
             request.done(() => {
                 if (answered) return;
                 answered = true;
                 clearTimeout(watchdog);
                 if (pending.size && !timer) timer = setTimeout(() => relay.refresh(false), GATHER_MS);
             });
-            if (typeof request.fail === 'function') request.fail(retry);
+            if (typeof request.fail === 'function') request.fail(deferBatch);
 		};
 	});
 })();

@@ -31,6 +31,14 @@ final class Token
         return self::sign(['sub' => $sub, 'channel' => $channel, 'iat' => $now, 'exp' => $now + $ttl], $secret);
     }
 
+    /** Subscribe a display on connect without granting publication rights. */
+    public static function listener(string $channel, int $ttl, string $secret): string
+    {
+        if ($secret === '' || $channel === '') throw new \InvalidArgumentException('Missing Relay configuration');
+        $now = time();
+        return self::sign(['sub'=>'', 'iat'=>$now, 'exp'=>$now+$ttl, 'channels'=>[$channel]], $secret);
+    }
+
     /** @param array<string, mixed> $claims */
     private static function sign(array $claims, string $secret): string
     {
